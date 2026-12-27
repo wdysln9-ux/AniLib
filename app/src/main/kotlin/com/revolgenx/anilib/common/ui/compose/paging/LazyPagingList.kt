@@ -120,9 +120,7 @@ private fun LazyPagingListBox(
                 isRefreshing = false
             }
         }
-        val pullToRefreshState = rememberPullToRefreshState(
-            positionalThreshold = 112.dp
-        )
+        val pullToRefreshState = rememberPullToRefreshState()
         PullToRefreshBox(
             modifier = modifier,
             state = pullToRefreshState,
