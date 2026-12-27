@@ -71,6 +71,7 @@ class AppPreferencesDataStore(val dataStore: DataStore<Preferences>) {
         val exploreReadingEnabledKey = booleanPreferencesKey("explore_reading_enabled_key")
         val exploreWatchingSortKey = intPreferencesKey("explore_watching_sort_key")
         val exploreReadingSortKey = intPreferencesKey("explore_reading_sort_key")
+        val exploreLastAutomaticRefreshKey = longPreferencesKey("explore_last_automatic_refresh")
 
         val homePageOrderKey = intPreferencesKey("home_page_order_key")
         val animePageOrderKey = intPreferencesKey("anime_page_order_key")
