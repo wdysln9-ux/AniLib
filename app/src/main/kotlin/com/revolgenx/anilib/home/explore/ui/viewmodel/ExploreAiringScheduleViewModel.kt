@@ -32,7 +32,6 @@ class ExploreAiringScheduleViewModel(
         val now = ZonedDateTime.now()
         initializeWeekDays(now.toLocalDate())
         updateStartDate(now.toEpochSecond())
-        refresh()
     }
 
     private fun initializeWeekDays(todayDate: LocalDate) {
