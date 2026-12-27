@@ -205,7 +205,7 @@ object CloudStreamRuntime {
         val response = withTimeout(20000) {
             invokeSuspend(provider, "load", result.url)
         } ?: return@withContext emptyList()
-        val rawEpisodes = read(response, "episodes") as? List<*> ?: return emptyList()
+        val rawEpisodes = read(response, "episodes") as? List<*> ?: return@withContext emptyList()
         rawEpisodes.mapNotNull { item ->
             if (item == null) return@mapNotNull null
             val data = read(item, "data")?.toString().orEmpty()
@@ -225,7 +225,7 @@ object CloudStreamRuntime {
     suspend fun resolve(episode: CloudStreamEpisode): List<CloudStreamVideoLink> = withContext(Dispatchers.IO) {
         val provider = providerInstances().firstOrNull {
             read(it, "name")?.toString() == episode.provider
-        } ?: return emptyList()
+        } ?: return@withContext emptyList()
         val response = mutableListOf<CloudStreamVideoLink>()
         val subtitleCallback = object : Function1<Any?, Unit> {
             override fun invoke(subtitle: Any?) = Unit
