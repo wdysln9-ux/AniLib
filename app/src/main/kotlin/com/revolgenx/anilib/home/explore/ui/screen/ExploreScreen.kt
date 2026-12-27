@@ -235,6 +235,7 @@ internal fun ExploreScreenHeader(
     text: String,
     icon: ImageVector,
     isFiltered: Boolean,
+    showFilterBadge: Boolean = true,
     onFilter: OnClick? = null,
     onMore: OnClick? = null
 ) {
@@ -259,7 +260,7 @@ internal fun ExploreScreenHeader(
             )
         }
         Row {
-            onFilter?.let { BadgeIconButton(icon = AppIcons.IcFilter, showBadge = isFiltered, onClick = it) }
+            onFilter?.let { BadgeIconButton(icon = AppIcons.IcFilter, showBadge = isFiltered && showFilterBadge, onClick = it) }
             onMore?.let { ActionMenu(icon = AppIcons.IcMoreHoriz, onClick = it) }
         }
     }
