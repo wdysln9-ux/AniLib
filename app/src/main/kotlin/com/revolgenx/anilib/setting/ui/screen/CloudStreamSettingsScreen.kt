@@ -37,6 +37,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -374,7 +375,23 @@ private fun downloadBytes(address: String): ByteArray {
         require(connection.responseCode in 200..299) {
             "HTTP ${connection.responseCode}"
         }
-        connection.inputStream.use { it.readBytes() }
+        val maximumBytes = 100L * 1024L * 1024L
+        require(connection.contentLengthLong <= 0L || connection.contentLengthLong <= maximumBytes) {
+            "Ukuran extension melebihi batas 100 MB."
+        }
+        connection.inputStream.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maximumBytes) { "Ukuran extension melebihi batas 100 MB." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
     } finally {
         connection.disconnect()
     }
