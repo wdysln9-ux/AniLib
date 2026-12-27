@@ -217,6 +217,7 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                             status.value = "Extension ini dinonaktifkan oleh repository."
                                         } else {
                                             scope.launch {
+                                                loading.value = true
                                                 status.value = "Mengunduh ${extension.name}…"
                                                 try {
                                                     val file = withContext(Dispatchers.IO) {
@@ -229,6 +230,8 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                                     status.value = "${extension.name} tersimpan dan hash/manifest telah diverifikasi: ${file.name}."
                                                 } catch (error: Exception) {
                                                     status.value = "Gagal memasang ${extension.name}: ${error.message ?: "kesalahan unduhan"}"
+                                                } finally {
+                                                    loading.value = false
                                                 }
                                             }
                                         }
