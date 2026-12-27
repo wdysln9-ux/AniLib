@@ -248,13 +248,14 @@ fun MediaWatchScreen(viewModel: MediaViewModel) {
                                 } else {
                                     val intent = Intent(Intent.ACTION_VIEW).apply {
                                         setDataAndType(Uri.parse(link.url), "video/*")
+                                        setPackage("is.xyz.mpv")
                                         putExtra(Intent.EXTRA_TITLE, episode.title)
                                     }
                                     context.startActivity(Intent.createChooser(intent, "Putar dengan MPV"))
                                 }
                             } catch (error: Exception) {
                                 snackbarHostState.showSnackbar(
-                                    "Gagal membuka MPV: ${error.message ?: "link tidak dapat diputar"}"
+                                    "MPV belum terpasang atau link tidak dapat diputar: ${error.message ?: "kesalahan pemutar"}"
                                 )
                             } finally {
                                 loading.value = false
