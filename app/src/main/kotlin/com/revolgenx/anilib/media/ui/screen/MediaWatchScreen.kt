@@ -33,7 +33,7 @@ import com.revolgenx.anilib.common.ui.component.image.ImageAsync
 import com.revolgenx.anilib.common.ui.component.image.ImageOptions
 import com.revolgenx.anilib.common.ui.component.text.MediumText
 import com.revolgenx.anilib.common.ui.component.text.SemiBoldText
-import com.revolgenx.anilib.common.ui.viewmodel.ResourceViewModel
+import com.revolgenx.anilib.common.ui.screen.state.ResourceScreen
 import com.revolgenx.anilib.media.data.cloudstream.CloudStreamEpisode
 import com.revolgenx.anilib.media.data.cloudstream.CloudStreamProvider
 import com.revolgenx.anilib.media.data.cloudstream.CloudStreamRuntime
@@ -301,11 +301,3 @@ private fun titleMatchScore(first: String, second: String): Double {
     return left.intersect(right).size.toDouble() / left.union(right).size.toDouble()
 }
 
-@Composable
-private fun ResourceScreen(
-    viewModel: ResourceViewModel<*, *>,
-    content: @Composable (MediaModel) -> Unit
-) {
-    val media = (viewModel as? MediaViewModel)?.getData()
-    if (media != null) content(media)
-}
