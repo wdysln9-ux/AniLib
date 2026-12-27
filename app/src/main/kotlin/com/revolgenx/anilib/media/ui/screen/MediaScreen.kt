@@ -203,7 +203,7 @@ private fun MediaScreenContent(
                 onSourceClick = {
                     viewModel.openSourcePicker.value = true
                     scope.launch {
-                        pagerState.animateScrollToPage(MediaScreenPageType.WATCH.ordinal)
+                        pagerState.animateScrollToPage(visiblePages.indexOfFirst { it.type == MediaScreenPageType.WATCH }.coerceAtLeast(0))
                     }
                 },
                 onEditorClick = {
