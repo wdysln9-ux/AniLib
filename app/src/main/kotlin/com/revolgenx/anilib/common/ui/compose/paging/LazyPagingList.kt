@@ -85,7 +85,8 @@ fun <M : BaseModel> LazyPagingList(
                 items = items,
                 pagingItems = pagingItems,
                 itemContent = itemContent,
-                itemContentIndex = itemContentIndex
+                itemContentIndex = itemContentIndex,
+                state = scrollState as? LazyListState
             )
 
             ListPagingListType.GRID -> LazyGridLayout(
@@ -203,11 +204,13 @@ private fun <M : BaseModel> LazyColumnLayout(
 private fun <M : BaseModel> LazyRowLayout(
     items: List<M>?,
     pagingItems: LazyPagingItems<M>?,
+    state: LazyListState?,
     itemContentIndex: (@Composable LazyItemScope.(index: Int, value: M?) -> Unit)? = null,
     itemContent: (@Composable LazyItemScope.(value: M?) -> Unit)? = null
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
+        state = state ?: rememberLazyListState()
     ) {
         pagingItems?.let {
             itemsIndexed(
