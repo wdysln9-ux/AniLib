@@ -817,10 +817,15 @@ private fun MediaDescription(media: MediaModel) {
         ) {
             val noDescription =
                 stringResource(id = I18nR.string.no_description).takeIf { media.description.isNullOrBlank() }
+            // AniList descriptions sometimes leave multiple blank lines before their source credit.
+            // Collapse only that gap so "(Source: ...)" stays directly below the synopsis.
+            val descriptionText = media.description?.replace(
+                Regex("""(?:\\r?\\n){2,}(?=\\s*\\(?\\s*(?:Source|Sumber)\\s*:)""", RegexOption.IGNORE_CASE),
+                "\\n"
+            )
             if (showFullDesc) {
                 MarkdownText(
-                    text = noDescription,
-                    spanned = media.descriptionSpanned,
+                    text = descriptionText?.takeIf { it.isNotBlank() } ?: noDescription,
                     onLineCount = {
                         showMoreIcon = it > 3
                     }
@@ -831,8 +836,7 @@ private fun MediaDescription(media: MediaModel) {
                 }
             } else {
                 MarkdownText(
-                    text = noDescription,
-                    spanned = media.descriptionSpanned,
+                    text = descriptionText?.takeIf { it.isNotBlank() } ?: noDescription,
                     maxLines = 3,
                     onLineCount = {
                         showMoreIcon = it > 3
