@@ -92,7 +92,12 @@ object CloudStreamRuntime {
                 val instance = holder.getField("INSTANCE").get(null)
                 holder.methods.firstOrNull { it.name == "initAll" && it.parameterCount == 0 }
                     ?.invoke(instance)
-            }.onSuccess { apiInitialized = true }
+            }.onSuccess {
+                apiInitialized = true
+                loadErrors.remove("runtime")
+            }.onFailure {
+                loadErrors["runtime"] = it.message ?: it.javaClass.simpleName
+            }
         }
 
         providerInstances().mapNotNull { provider ->
