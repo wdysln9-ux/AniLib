@@ -58,6 +58,13 @@ fun MediaWatchScreen(viewModel: MediaViewModel) {
     val searchQuery = remember { mutableStateOf("") }
     val status = remember { mutableStateOf("Mencari sumber anime…") }
 
+    LaunchedEffect(viewModel.openSourcePicker.value) {
+        if (viewModel.openSourcePicker.value) {
+            sourcePicker.value = true
+            viewModel.openSourcePicker.value = false
+        }
+    }
+
     ResourceScreen(viewModel = viewModel) { media ->
         LaunchedEffect(media.id) {
             providers.clear()
