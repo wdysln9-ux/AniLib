@@ -91,8 +91,12 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                             repo.plugins.flatMap { pluginListUrl ->
                                 loadExtensions(pluginListUrl)
                             }
-                        }.filter { extension -> extension.tvTypes.any { it.equals("Anime", ignoreCase = true) } }
-                            .distinctBy { it.internalName }
+                        }.filter { extension ->
+                            extension.tvTypes.any { it.equals("Anime", ignoreCase = true) } &&
+                                listOf(extension.name, extension.internalName, extension.language)
+                                    .none { value -> listOf("hentai", "adult", "porn", "erotic", "nsfw")
+                                        .any { word -> value.contains(word, ignoreCase = true) } }
+                        }.distinctBy { it.internalName }
                     }
                     repositories.clear()
                     repositories.addAll(loaded)
@@ -202,7 +206,13 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                 )
                                 Button(
                                     onClick = {
-                                        if (extension.status == 0) {
+                                        if (installed.contains(extension.internalName)) {
+                                            val safeName = extension.internalName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                            File(context.filesDir, "cloudstream/extensions/$safeName.cs3").delete()
+                                            installed.remove(extension.internalName)
+                                            preferences.edit().putStringSet("installed", installed.toSet()).apply()
+                                            status.value = "${extension.name} dihapus dari AniLib."
+                                        } else if (extension.status == 0) {
                                             status.value = "Extension ini dinonaktifkan oleh repository."
                                         } else {
                                             scope.launch {
@@ -224,7 +234,7 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                     },
                                     enabled = !loading.value && extension.status != 0
                                 ) {
-                                    Text(if (installed.contains(extension.internalName)) "Unduh ulang" else "Pasang")
+                                    Text(if (installed.contains(extension.internalName)) "Hapus" else "Pasang")
                                 }
                             }
                         }
