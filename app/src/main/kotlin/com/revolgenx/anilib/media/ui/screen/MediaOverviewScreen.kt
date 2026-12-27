@@ -820,8 +820,8 @@ private fun MediaDescription(media: MediaModel) {
             // AniList descriptions sometimes leave multiple blank lines before their source credit.
             // Collapse only that gap so "(Source: ...)" stays directly below the synopsis.
             val descriptionText = media.description?.replace(
-                Regex("""(?:\\r?\\n){2,}(?=\\s*\\(?\\s*(?:Source|Sumber)\\s*:)""", RegexOption.IGNORE_CASE),
-                "\\n"
+                Regex("""(?:\r?\n){2,}(?=\s*\(?\s*(?:Source|Sumber)\s*:)""", RegexOption.IGNORE_CASE),
+                "\n"
             )
             if (showFullDesc) {
                 MarkdownText(
