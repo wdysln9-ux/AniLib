@@ -102,6 +102,62 @@ object CloudStreamRuntime {
         }.distinctBy { it.name }
     }
 
+    fun uninstall(context: Context, internalName: String): Boolean {
+        val safeName = internalName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(context.filesDir, "cloudstream/extensions/$safeName.cs3")
+        val key = file.absolutePath
+        val loaded = loadedPlugins.remove(key)
+        if (loaded != null) {
+            runCatching {
+                loaded.instance.javaClass.methods.firstOrNull {
+                    it.name == "beforeUnload" && it.parameterCount == 0
+                }?.invoke(loaded.instance)
+            }
+            runCatching {
+                val holder = Class.forName("com.lagradost.cloudstream3.APIHolder")
+                val instance = holder.getField("INSTANCE").get(null)
+                val allProviders = holder.methods.firstOrNull {
+                    it.name == "getAllProviders" && it.parameterCount == 0
+                }?.invoke(instance) as? MutableList<*>
+                val pluginProviders = allProviders?.filter {
+                    read(it ?: return@filter false, "sourcePlugin")?.toString() == key
+                }.orEmpty()
+                pluginProviders.forEach { provider ->
+                    if (provider != null) {
+                        allProviders?.let { list ->
+                            list.javaClass.methods.firstOrNull {
+                                it.name == "remove" && it.parameterCount == 1
+                            }?.invoke(list, provider)
+                        }
+                        holder.methods.firstOrNull {
+                            it.name == "removePluginMapping" && it.parameterCount == 1
+                        }?.invoke(instance, provider)
+                    }
+                }
+            }
+            runCatching {
+                val extractorClass = Class.forName("com.lagradost.cloudstream3.utils.ExtractorApiKt")
+                val extractors = extractorClass.methods.firstOrNull {
+                    it.name == "getExtractorApis" && it.parameterCount == 0
+                }?.invoke(null) as? MutableList<*>
+                val pluginExtractors = extractors?.filter {
+                    read(it ?: return@filter false, "sourcePlugin")?.toString() == key
+                }.orEmpty()
+                pluginExtractors.forEach { extractor ->
+                    if (extractor != null) {
+                        extractors?.javaClass?.methods?.firstOrNull {
+                            it.name == "remove" && it.parameterCount == 1
+                        }?.invoke(extractors, extractor)
+                    }
+                }
+            }
+            apiInitialized = false
+        }
+        if (!file.exists()) return loaded != null
+        file.setWritable(true)
+        return file.delete()
+    }
+
     suspend fun search(query: String, providerName: String? = null): List<CloudStreamSearchResult> =
         coroutineScope {
             val providers = providerInstances().filter { provider ->
