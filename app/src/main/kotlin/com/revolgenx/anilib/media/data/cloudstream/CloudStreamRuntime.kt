@@ -1,6 +1,8 @@
 package com.revolgenx.anilib.media.data.cloudstream
 
 import android.content.Context
+import android.content.res.AssetManager
+import android.content.res.Resources
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -181,6 +183,17 @@ object CloudStreamRuntime {
         val loader = PathClassLoader(file.absolutePath, context.classLoader)
         val pluginClass = loader.loadClass(className)
         val plugin = pluginClass.getDeclaredConstructor().newInstance()
+        if (manifest.optBoolean("requiresResources", false)) {
+            runCatching {
+                val assets = AssetManager::class.java.getDeclaredConstructor().newInstance()
+                AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+                    .invoke(assets, file.absolutePath)
+                val resources = Resources(assets, context.resources.displayMetrics, context.resources.configuration)
+                pluginClass.methods.firstOrNull {
+                    it.name == "setResources" && it.parameterCount == 1
+                }?.invoke(plugin, resources)
+            }
+        }
         runCatching {
             pluginClass.methods.firstOrNull {
                 it.name == "setFilename" && it.parameterCount == 1
