@@ -20,6 +20,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -199,6 +200,12 @@ private fun MediaScreenContent(
                 onMoreClick = {
                     continueIfLoggedIn {}
                 },
+                onSourceClick = {
+                    viewModel.openSourcePicker.value = true
+                    scope.launch {
+                        pagerState.animateScrollToPage(MediaScreenPageType.WATCH.ordinal)
+                    }
+                },
                 onEditorClick = {
                     continueIfLoggedIn {
                         navigator.mediaListEntryEditorScreen(mediaId = mediaId)
@@ -313,6 +320,7 @@ private fun MediaScreenTopAppBar(
     onReviewClick: OnClick,
     onFavouriteClick: OnClick,
     onMoreClick: OnClick,
+    onSourceClick: OnClick,
     onMediaListStatusChange: OnClickWithValue<MediaListStatus>,
     onEdit: OnClick,
     copyToClipboard: (value: String) -> Unit
@@ -368,15 +376,22 @@ private fun MediaScreenTopAppBar(
                 )
             }
 
-            mediaModel?.siteUrl?.let { site ->
-                OverflowMenu(
-                    tonalButton = !isCollapsed
-                ) {expanded->
-                    OpenInBrowserOverflowMenu(link = site){
-                        expanded.value = false
-                    }
-                    ShareOverflowMenu(text = site){
-                        expanded.value = false
+            if (mediaModel != null) {
+                OverflowMenu(tonalButton = !isCollapsed) { expanded ->
+                    DropdownMenuItem(
+                        text = { Text("Sumber") },
+                        onClick = {
+                            expanded.value = false
+                            onSourceClick()
+                        }
+                    )
+                    mediaModel.siteUrl?.let { site ->
+                        OpenInBrowserOverflowMenu(link = site) {
+                            expanded.value = false
+                        }
+                        ShareOverflowMenu(text = site) {
+                            expanded.value = false
+                        }
                     }
                 }
             }
