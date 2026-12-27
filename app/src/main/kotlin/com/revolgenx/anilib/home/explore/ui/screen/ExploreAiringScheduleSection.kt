@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,6 +103,16 @@ private fun ExploreAiringScheduleContent(
 ) {
     val pagingItems = viewModel.collectAsLazyPagingItems()
     val mediaComponentState = rememberMediaComponentState(navigator = navigator, context = context)
+    val listState = rememberLazyListState()
+    val latestScheduleId = pagingItems.itemSnapshotList.items
+        .filterIsInstance<AiringScheduleModel>()
+        .firstOrNull()?.id
+
+    LaunchedEffect(viewModel.field.notYetAired, latestScheduleId) {
+        if (!viewModel.field.notYetAired && latestScheduleId != null) {
+            listState.scrollToItem(0)
+        }
+    }
 
     Box(
         modifier = Modifier.height(ExploreMediaCardHeight)
@@ -109,7 +120,8 @@ private fun ExploreAiringScheduleContent(
         LazyPagingList(
             pagingItems = pagingItems,
             type = ListPagingListType.ROW,
-            onPullRefresh = false
+            onPullRefresh = false,
+            scrollState = listState
         ) { model ->
             if (model == null || model !is AiringScheduleModel) return@LazyPagingList
             AiringScheduleItem(
