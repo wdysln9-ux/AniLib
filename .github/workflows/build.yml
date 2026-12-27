@@ -19,7 +19,10 @@ jobs:
       - name: Clone Repo
         uses: actions/checkout@v4.2.0
         with:
-          submodules: 'recursive'
+          # The markdown submodule is private. Fetch it only when a PAT with
+          # access to that repository has been configured; debug uses its
+          # reflection-based fallback when the submodule is unavailable.
+          submodules: ${{ secrets.ACCESS_TOKEN != '' }}
           token: ${{ secrets.ACCESS_TOKEN || github.token }}
 
       - name: Validate Gradle Wrapper
