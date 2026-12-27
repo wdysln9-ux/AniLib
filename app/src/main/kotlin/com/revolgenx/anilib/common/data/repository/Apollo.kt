@@ -15,13 +15,24 @@ import okhttp3.logging.HttpLoggingInterceptor
 private object AniListRequestThrottle {
     private const val MIN_REQUEST_INTERVAL_MS = 2_200L
     private var lastRequestAt = 0L
+    private var blockedUntil = 0L
 
     @Synchronized
     fun awaitTurn() {
         val now = SystemClock.elapsedRealtime()
-        val waitMillis = MIN_REQUEST_INTERVAL_MS - (now - lastRequestAt)
+        val intervalWait = MIN_REQUEST_INTERVAL_MS - (now - lastRequestAt)
+        val cooldownWait = blockedUntil - now
+        val waitMillis = maxOf(intervalWait, cooldownWait)
         if (waitMillis > 0) Thread.sleep(waitMillis)
         lastRequestAt = SystemClock.elapsedRealtime()
+    }
+
+    @Synchronized
+    fun deferFor(waitMillis: Long) {
+        blockedUntil = maxOf(
+            blockedUntil,
+            SystemClock.elapsedRealtime() + waitMillis
+        )
     }
 }
 
@@ -44,8 +55,8 @@ private class AniListRateLimitInterceptor : Interceptor {
             ?.coerceAtLeast(1_000L)
             ?: 60_000L
 
+        AniListRequestThrottle.deferFor(waitMillis)
         response.close()
-        Thread.sleep(waitMillis)
         AniListRequestThrottle.awaitTurn()
         return chain.proceed(request)
     }
