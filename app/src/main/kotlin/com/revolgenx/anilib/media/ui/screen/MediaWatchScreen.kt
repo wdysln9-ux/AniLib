@@ -79,7 +79,12 @@ fun MediaWatchScreen(viewModel: MediaViewModel) {
             try {
                 providers.addAll(CloudStreamRuntime.loadInstalled(context))
                 if (providers.isEmpty()) {
-                    status.value = "Belum ada extension anime terpasang. Tambahkan repository dan pasang extension di Pengaturan > CloudStream."
+                    val errors = CloudStreamRuntime.getLoadErrors()
+                    status.value = if (errors.isNotEmpty()) {
+                        "Extension gagal dimuat: ${errors.take(2).joinToString("; ")}"
+                    } else {
+                        "Belum ada extension anime terpasang. Tambahkan repository dan pasang extension di Pengaturan > CloudStream."
+                    }
                     return@LaunchedEffect
                 }
 
