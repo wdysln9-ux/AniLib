@@ -96,8 +96,8 @@ class MediaViewModel(
 
     val pages = listOf(
         MediaScreenPage(MediaScreenPageType.OVERVIEW, I18nR.string.overview, AppIcons.IcFire),
-        recommendationsPage,
         watchPage,
+        recommendationsPage,
         MediaScreenPage(MediaScreenPageType.CHARACTER, I18nR.string.character, AppIcons.IcPerson),
         MediaScreenPage(MediaScreenPageType.STAFF, I18nR.string.staff, AppIcons.IcGroup),
         MediaScreenPage(MediaScreenPageType.REVIEW, I18nR.string.review, AppIcons.IcStar),
@@ -112,9 +112,9 @@ class MediaViewModel(
     }
 
     private fun showHiddenPages(media: MediaModel?) {
-        if (media?.streamingEpisodes?.isNotEmpty() == true) {
-            watchPage.isVisible.value = true
-        }
+        // The provider-backed Watch page belongs to anime details even before a
+        // repository has been configured or an AniList streaming feed is present.
+        watchPage.isVisible.value = media?.type == MediaType.ANIME
 
         media?.recommendations?.pageInfo?.let {
             if (it.total.orZero() > it.perPage.orZero()) {
