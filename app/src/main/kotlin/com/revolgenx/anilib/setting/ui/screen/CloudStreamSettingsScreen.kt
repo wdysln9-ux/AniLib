@@ -55,7 +55,8 @@ private data class CloudStreamExtension(
     val fileHash: String?,
     val fileSize: Long?,
     val status: Int,
-    val tvTypes: List<String>
+    val tvTypes: List<String>,
+    val description: String
 )
 
 object CloudStreamSettingsScreen : AndroidScreen() {
@@ -93,7 +94,7 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                             }
                         }.filter { extension ->
                             extension.tvTypes.any { it.equals("Anime", ignoreCase = true) } &&
-                                listOf(extension.name, extension.internalName, extension.language)
+                                (listOf(extension.name, extension.internalName, extension.language, extension.description) + extension.tvTypes)
                                     .none { value -> listOf("hentai", "adult", "porn", "erotic", "nsfw")
                                         .any { word -> value.contains(word, ignoreCase = true) } }
                         }.distinctBy { it.internalName }
@@ -291,7 +292,8 @@ private fun loadExtensions(url: String): List<CloudStreamExtension> {
                         status = item.optInt("status", 1),
                         tvTypes = item.optJSONArray("tvTypes")?.let { types ->
                             buildList { for (index in 0 until types.length()) add(types.optString(index)) }
-                        }.orEmpty()
+                        }.orEmpty(),
+                        description = item.optString("description")
                     )
                 )
             }
