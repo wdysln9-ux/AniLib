@@ -10,8 +10,24 @@ import kotlin.jvm.functions.Function1;
  * The actual provider API (BasePlugin/MainAPI) is supplied by the pinned CloudStream library.
  */
 public abstract class Plugin extends BasePlugin {
-    public Resources resources;
-    public Function1<? super Context, Unit> openSettings;
+    private Resources resources;
+    private Function1<? super Context, Unit> openSettings;
+
+    public Resources getResources() {
+        return resources;
+    }
+
+    public void setResources(Resources resources) {
+        this.resources = resources;
+    }
+
+    public Function1<? super Context, Unit> getOpenSettings() {
+        return openSettings;
+    }
+
+    public void setOpenSettings(Function1<? super Context, Unit> openSettings) {
+        this.openSettings = openSettings;
+    }
 
     public void load(Context context) throws Throwable {
         load();
