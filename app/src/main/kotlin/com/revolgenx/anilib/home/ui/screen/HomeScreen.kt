@@ -108,7 +108,7 @@ fun HomeScreenContent() {
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
         ) {
             when (HomeScreenPages.entries[page]) {
-                HomeScreenPages.EXPLORE -> ExploreScreen()
+                HomeScreenPages.EXPLORE -> ExploreScreen(isActive = pagerState.currentPage == page)
                 HomeScreenPages.SEASON -> SeasonScreen()
                 HomeScreenPages.RECOMMENDATIONS -> RecommendationScreen()
                 HomeScreenPages.REVIEWS -> ReviewListScreen()
