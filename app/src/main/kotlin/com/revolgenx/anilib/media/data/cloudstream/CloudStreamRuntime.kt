@@ -171,7 +171,7 @@ object CloudStreamRuntime {
             }
             val gate = Semaphore(4)
             providers.map { provider ->
-                async {
+                async(Dispatchers.IO) {
                     gate.withPermit {
                         val providerNameValue = read(provider, "name")?.toString() ?: return@withPermit emptyList()
                         if (isAdultMarked(providerNameValue)) return@withPermit emptyList()
@@ -198,7 +198,7 @@ object CloudStreamRuntime {
         }
     }
 
-    suspend fun episodes(result: CloudStreamSearchResult): List<CloudStreamEpisode> {
+    suspend fun episodes(result: CloudStreamSearchResult): List<CloudStreamEpisode> = withContext(Dispatchers.IO) {
         val provider = providerInstances().firstOrNull {
             read(it, "name")?.toString() == result.provider
         } ?: return emptyList()
@@ -222,7 +222,7 @@ object CloudStreamRuntime {
         }
     }
 
-    suspend fun resolve(episode: CloudStreamEpisode): List<CloudStreamVideoLink> {
+    suspend fun resolve(episode: CloudStreamEpisode): List<CloudStreamVideoLink> = withContext(Dispatchers.IO) {
         val provider = providerInstances().firstOrNull {
             read(it, "name")?.toString() == episode.provider
         } ?: return emptyList()
