@@ -58,6 +58,9 @@ object CloudStreamRuntime {
     )
 
     private val loadedPlugins = ConcurrentHashMap<String, LoadedPlugin>()
+    private val loadErrors = ConcurrentHashMap<String, String>()
+
+    fun getLoadErrors(): List<String> = loadErrors.entries.map { (name, reason) -> "$name: $reason" }
 
     suspend fun loadInstalled(context: Context): List<CloudStreamProvider> = withContext(Dispatchers.IO) {
         val directory = File(context.filesDir, "cloudstream/extensions")
@@ -66,6 +69,8 @@ object CloudStreamRuntime {
             .forEach { file ->
                 if (loadedPlugins.containsKey(file.absolutePath)) return@forEach
                 runCatching { loadPlugin(context, file) }
+                    .onSuccess { loadErrors.remove(file.name) }
+                    .onFailure { loadErrors[file.name] = it.message ?: it.javaClass.simpleName }
             }
 
         runCatching {
