@@ -378,13 +378,15 @@ private fun MediaScreenTopAppBar(
 
             if (mediaModel != null) {
                 OverflowMenu(tonalButton = !isCollapsed) { expanded ->
-                    DropdownMenuItem(
-                        text = { Text("Sumber") },
-                        onClick = {
-                            expanded.value = false
-                            onSourceClick()
-                        }
-                    )
+                    if (mediaModel.isAnime) {
+                        DropdownMenuItem(
+                            text = { Text("Sumber") },
+                            onClick = {
+                                expanded.value = false
+                                onSourceClick()
+                            }
+                        )
+                    }
                     mediaModel.siteUrl?.let { site ->
                         OpenInBrowserOverflowMenu(link = site) {
                             expanded.value = false
