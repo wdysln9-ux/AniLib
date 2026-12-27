@@ -67,25 +67,32 @@ object CloudStreamRuntime {
 
     private val loadedPlugins = ConcurrentHashMap<String, LoadedPlugin>()
     private val loadErrors = ConcurrentHashMap<String, String>()
+    @Volatile private var apiInitialized = false
 
     fun getLoadErrors(): List<String> = loadErrors.entries.map { (name, reason) -> "$name: $reason" }
 
     suspend fun loadInstalled(context: Context): List<CloudStreamProvider> = withContext(Dispatchers.IO) {
         val directory = File(context.filesDir, "cloudstream/extensions")
+        var loadedNewPlugin = false
         directory.listFiles { file -> file.isFile && file.extension.equals("cs3", true) }
             .orEmpty()
             .forEach { file ->
                 if (loadedPlugins.containsKey(file.absolutePath)) return@forEach
                 runCatching { loadPlugin(context, file) }
-                    .onSuccess { loadErrors.remove(file.name) }
+                    .onSuccess {
+                        loadErrors.remove(file.name)
+                        loadedNewPlugin = true
+                    }
                     .onFailure { loadErrors[file.name] = it.message ?: it.javaClass.simpleName }
             }
 
-        runCatching {
-            val holder = Class.forName("com.lagradost.cloudstream3.APIHolder")
-            val instance = holder.getField("INSTANCE").get(null)
-            holder.methods.firstOrNull { it.name == "initAll" && it.parameterCount == 0 }
-                ?.invoke(instance)
+        if (loadedNewPlugin || !apiInitialized) {
+            runCatching {
+                val holder = Class.forName("com.lagradost.cloudstream3.APIHolder")
+                val instance = holder.getField("INSTANCE").get(null)
+                holder.methods.firstOrNull { it.name == "initAll" && it.parameterCount == 0 }
+                    ?.invoke(instance)
+            }.onSuccess { apiInitialized = true }
         }
 
         providerInstances().mapNotNull { provider ->
