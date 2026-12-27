@@ -210,15 +210,22 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                 Button(
                                     onClick = {
                                         if (installed.contains(extension.internalName)) {
-                                            val removed = withContext(Dispatchers.IO) {
-                                                CloudStreamRuntime.uninstall(context, extension.internalName)
-                                            }
-                                            if (removed) {
-                                                installed.remove(extension.internalName)
-                                                preferences.edit().putStringSet("installed", installed.toSet()).apply()
-                                                status.value = "${extension.name} dihapus dari AniLib."
-                                            } else {
-                                                status.value = "File extension tidak dapat dihapus."
+                                            scope.launch {
+                                                loading.value = true
+                                                try {
+                                                    val removed = withContext(Dispatchers.IO) {
+                                                        CloudStreamRuntime.uninstall(context, extension.internalName)
+                                                    }
+                                                    if (removed) {
+                                                        installed.remove(extension.internalName)
+                                                        preferences.edit().putStringSet("installed", installed.toSet()).apply()
+                                                        status.value = "${extension.name} dihapus dari AniLib."
+                                                    } else {
+                                                        status.value = "File extension tidak dapat dihapus."
+                                                    }
+                                                } finally {
+                                                    loading.value = false
+                                                }
                                             }
                                         } else if (extension.status == 0) {
                                             status.value = "Extension ini dinonaktifkan oleh repository."
