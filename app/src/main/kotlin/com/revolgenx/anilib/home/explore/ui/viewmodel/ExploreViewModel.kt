@@ -3,8 +3,6 @@ package com.revolgenx.anilib.home.explore.ui.viewmodel
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
-import kotlinx.coroutines.flow.first
 import com.revolgenx.anilib.common.data.constant.ExploreSectionOrder
 import com.revolgenx.anilib.common.data.store.AppPreferencesDataStore
 import com.revolgenx.anilib.common.ext.launch
@@ -13,7 +11,6 @@ import kotlinx.coroutines.delay
 
 class ExploreViewModel(private val appPreferencesDataStore: AppPreferencesDataStore): ViewModel() {
     companion object {
-        private val lastAutomaticRefreshKey = longPreferencesKey("explore_last_automatic_refresh")
         private const val AUTO_REFRESH_INTERVAL_MS = 60 * 60 * 1000L
     }
 
@@ -21,10 +18,10 @@ class ExploreViewModel(private val appPreferencesDataStore: AppPreferencesDataSt
         val now = System.currentTimeMillis()
         var shouldRefresh = false
         appPreferencesDataStore.dataStore.edit { preferences ->
-            val lastRefresh = preferences[lastAutomaticRefreshKey]
+            val lastRefresh = preferences[AppPreferencesDataStore.exploreLastAutomaticRefreshKey]
             if (lastRefresh == null) {
                 // The initial Paging load is already the first fresh load.
-                preferences[lastAutomaticRefreshKey] = now
+                preferences[AppPreferencesDataStore.exploreLastAutomaticRefreshKey] = now
             } else if (now - lastRefresh >= AUTO_REFRESH_INTERVAL_MS) {
                 preferences[lastAutomaticRefreshKey] = now
                 shouldRefresh = true
