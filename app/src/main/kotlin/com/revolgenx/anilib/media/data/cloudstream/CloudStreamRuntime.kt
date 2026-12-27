@@ -146,26 +146,29 @@ object CloudStreamRuntime {
             read(it, "name")?.toString() == episode.provider
         } ?: return emptyList()
         val response = mutableListOf<CloudStreamVideoLink>()
-        val subtitleCallback = Function1<Any?, Unit> { Unit }
-        val linkCallback = Function1<Any?, Unit> { link ->
-            if (link != null) {
-                val url = read(link, "url")?.toString().orEmpty()
-                if (url.isNotBlank()) {
+        val subtitleCallback = object : Function1<Any?, Unit> {
+            override fun invoke(subtitle: Any?) = Unit
+        }
+        val linkCallback = object : Function1<Any?, Unit> {
+            override fun invoke(link: Any?) {
+                if (link != null) {
                     @Suppress("UNCHECKED_CAST")
                     val headers = read(link, "headers") as? Map<String, String> ?: emptyMap()
-                    response.add(
-                        CloudStreamVideoLink(
-                            provider = episode.provider,
-                            name = read(link, "name")?.toString().orEmpty(),
-                            url = url,
-                            quality = (read(link, "quality") as? Number)?.toInt() ?: 0,
-                            referer = read(link, "referer")?.toString(),
-                            headers = headers
+                    val url = read(link, "url")?.toString().orEmpty()
+                    if (url.isNotBlank()) {
+                        response.add(
+                            CloudStreamVideoLink(
+                                provider = episode.provider,
+                                name = read(link, "name")?.toString().orEmpty(),
+                                url = url,
+                                quality = (read(link, "quality") as? Number)?.toInt() ?: 0,
+                                referer = read(link, "referer")?.toString(),
+                                headers = headers
+                            )
                         )
-                    )
+                    }
                 }
             }
-            Unit
         }
         invokeSuspend(provider, "loadLinks", episode.data, false, subtitleCallback, linkCallback)
         return response.sortedByDescending { it.quality }
