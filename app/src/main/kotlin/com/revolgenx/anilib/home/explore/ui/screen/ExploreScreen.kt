@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExploreScreen() {
+fun ExploreScreen(isActive: Boolean = true) {
     val navigator = localNavigator()
     val bottomSheetState = rememberBottomSheetState()
     val scope = rememberCoroutineScope()
@@ -114,8 +114,8 @@ fun ExploreScreen() {
 
     val scrollState = rememberScrollState()
 
-    LaunchedEffect(viewModel) {
-        if (viewModel.shouldRefreshAutomatically()) {
+    LaunchedEffect(isActive, viewModel) {
+        if (isActive && viewModel.shouldRefreshAutomatically()) {
             refresh(true)
         }
     }
