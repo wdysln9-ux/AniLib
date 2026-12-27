@@ -192,6 +192,13 @@ fun SettingScreenContent(isTab: Boolean) {
                 navigator.push(MediaSettingsScreen)
             }
 
+            TextPreferenceItem(
+                title = "CloudStream",
+                subtitle = "Kelola repository dan katalog extension"
+            ) {
+                navigator.push(CloudStreamSettingsScreen)
+            }
+
             ShowIfLoggedIn {
                 TextPreferenceItem(
                     icon = AppIcons.IcList,
