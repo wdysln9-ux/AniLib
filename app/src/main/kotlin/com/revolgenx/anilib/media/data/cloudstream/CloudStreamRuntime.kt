@@ -96,13 +96,14 @@ object CloudStreamRuntime {
         val results = mutableListOf<CloudStreamSearchResult>()
         for (provider in providers) {
             val providerNameValue = read(provider, "name")?.toString() ?: continue
+            if (isAdultMarked(providerNameValue)) continue
             runCatching {
                 val raw = invokeSuspend(provider, "search", query) as? List<*> ?: emptyList<Any>()
                 raw.forEach { item ->
                     if (item == null) return@forEach
                     val title = read(item, "name")?.toString().orEmpty()
                     val url = read(item, "url")?.toString().orEmpty()
-                    if (title.isNotBlank() && url.isNotBlank()) {
+                    if (title.isNotBlank() && url.isNotBlank() && !isAdultMarked(title)) {
                         results.add(
                             CloudStreamSearchResult(
                                 provider = providerNameValue,
@@ -219,7 +220,14 @@ object CloudStreamRuntime {
         val providers = holder.methods.firstOrNull {
             it.name == "getAllProviders" && it.parameterCount == 0
         }?.invoke(instance) as? List<*>
-        providers?.filterNotNull() ?: emptyList()
+        providers?.filterNotNull()?.filter { provider ->
+            val types = read(provider, "supportedTypes") as? Iterable<*>
+            val supportsAnime = types?.any {
+                it?.toString()?.equals("Anime", ignoreCase = true) == true ||
+                    it?.toString()?.equals("OVA", ignoreCase = true) == true
+            } == true
+            supportsAnime && !isAdultMarked(read(provider, "name")?.toString().orEmpty())
+        } ?: emptyList()
     }.getOrDefault(emptyList())
 
     private suspend fun invokeSuspend(target: Any, name: String, vararg args: Any?): Any? =
@@ -244,6 +252,9 @@ object CloudStreamRuntime {
                 continuation.resumeWithException(cause)
             }
         }
+
+    private fun isAdultMarked(value: String): Boolean =
+        listOf("hentai", "adult", "porn", "erotic", "nsfw").any { value.contains(it, ignoreCase = true) }
 
     private fun read(instance: Any, property: String): Any? = runCatching {
         val suffix = property.replaceFirstChar { it.uppercase() }
