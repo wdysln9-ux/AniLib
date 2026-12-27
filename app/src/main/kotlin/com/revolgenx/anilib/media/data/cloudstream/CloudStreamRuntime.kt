@@ -163,8 +163,9 @@ object CloudStreamRuntime {
         return file.delete()
     }
 
-    suspend fun search(query: String, providerName: String? = null): List<CloudStreamSearchResult> =
-        coroutineScope {
+    suspend fun search(query: String, providerName: String? = null): List<CloudStreamSearchResult> {
+        if (isAdultMarked(query)) return emptyList()
+        return coroutineScope {
             val providers = providerInstances().filter { provider ->
                 providerName == null || read(provider, "name")?.toString() == providerName
             }
@@ -195,6 +196,7 @@ object CloudStreamRuntime {
                 }
             }.awaitAll().flatten()
         }
+    }
 
     suspend fun episodes(result: CloudStreamSearchResult): List<CloudStreamEpisode> {
         val provider = providerInstances().firstOrNull {
