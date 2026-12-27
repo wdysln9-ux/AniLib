@@ -23,7 +23,7 @@ class ExploreViewModel(private val appPreferencesDataStore: AppPreferencesDataSt
                 // The initial Paging load is already the first fresh load.
                 preferences[AppPreferencesDataStore.exploreLastAutomaticRefreshKey] = now
             } else if (now - lastRefresh >= AUTO_REFRESH_INTERVAL_MS) {
-                preferences[lastAutomaticRefreshKey] = now
+                preferences[AppPreferencesDataStore.exploreLastAutomaticRefreshKey] = now
                 shouldRefresh = true
             }
         }
