@@ -86,6 +86,7 @@ import com.revolgenx.anilib.common.ui.icons.appicon.IcMoreHoriz
 import com.revolgenx.anilib.common.ui.icons.appicon.IcPencil
 import com.revolgenx.anilib.common.ui.icons.appicon.IcReview
 import com.revolgenx.anilib.common.ui.icons.appicon.IcStar
+import com.revolgenx.anilib.common.ui.icons.appicon.IcTrendingUp
 import com.revolgenx.anilib.common.ui.screen.voyager.AndroidScreen
 import com.revolgenx.anilib.common.util.OnClick
 import com.revolgenx.anilib.common.util.OnClickWithValue
@@ -110,6 +111,7 @@ import com.revolgenx.anilib.type.ActivityType
 import com.revolgenx.anilib.type.MediaListStatus
 import com.revolgenx.anilib.type.MediaType
 import kotlinx.coroutines.launch
+import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
 import anilib.i18n.R as I18nR
 
@@ -490,7 +492,7 @@ private fun MediaTopAppBarContainerContent(
                         ) {
                             Icon(
                                 modifier = Modifier.size(12.dp),
-                                imageVector = AppIcons.IcStar,
+                                imageVector = AppIcons.IcTrendingUp,
                                 contentDescription = null
                             )
                             RegularText(
@@ -510,6 +512,20 @@ private fun MediaTopAppBarContainerContent(
                                 fontSize = 13.sp,
                                 style = LocalTextStyle.current.shadow(surfaceContainerLowest)
                             )
+
+                            media?.averageScore?.let { score ->
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    modifier = Modifier.size(12.dp),
+                                    imageVector = AppIcons.IcStar,
+                                    contentDescription = null
+                                )
+                                RegularText(
+                                    text = String.format(Locale.US, "%.1f", score / 10f),
+                                    fontSize = 13.sp,
+                                    style = LocalTextStyle.current.shadow(surfaceContainerLowest)
+                                )
+                            }
                         }
 
 
@@ -517,13 +533,19 @@ private fun MediaTopAppBarContainerContent(
                             val season =
                                 media?.season?.toStringRes()?.let { stringResource(id = it) }
                                     .naText()
-
+                            val seasonAndYear = stringResource(id = I18nR.string.s_dot_s).format(
+                                season,
+                                media?.seasonYear.naText()
+                            )
+                            val studioNames = media?.studios?.edges
+                                ?.mapNotNull { edge ->
+                                    edge.node?.name?.takeIf { it.isNotBlank() }
+                                }
+                                ?.distinct()
+                                .orEmpty()
 
                             RegularText(
-                                text = stringResource(id = I18nR.string.s_dot_s).format(
-                                    season,
-                                    media?.seasonYear.naText()
-                                ),
+                                text = (listOf(seasonAndYear) + studioNames).joinToString(" · "),
                                 fontSize = 13.sp,
                                 style = LocalTextStyle.current.shadow(surfaceContainerLowest)
                             )
