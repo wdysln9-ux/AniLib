@@ -184,6 +184,7 @@ object CloudStreamRuntime {
         val className = manifest.optString("pluginClassName")
         require(className.isNotBlank()) { "pluginClassName tidak ditemukan" }
 
+        file.setReadOnly()
         val loader = PathClassLoader(file.absolutePath, context.classLoader)
         val pluginClass = loader.loadClass(className)
         val plugin = pluginClass.getDeclaredConstructor().newInstance()
