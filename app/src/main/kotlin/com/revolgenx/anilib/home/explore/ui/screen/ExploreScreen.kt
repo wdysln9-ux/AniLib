@@ -54,7 +54,6 @@ import com.revolgenx.anilib.media.ui.viewmodel.MediaFilterBottomSheetViewModel
 import com.revolgenx.anilib.type.MediaSort
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,20 +62,20 @@ fun ExploreScreen() {
     val bottomSheetState = rememberBottomSheetState()
     val scope = rememberCoroutineScope()
 
-    val viewModel: ExploreViewModel = koinViewModel()
+    val viewModel: ExploreViewModel = activityViewModel()
     val localUser = localUser()
 
-    val exploreTrendingFilterViewModel: ExploreTrendingFilterViewModel = koinViewModel()
-    val explorePopularFilterViewModel: ExplorePopularFilterViewModel = koinViewModel()
-    val exploreNewlyAddedFilterViewModel: ExploreNewlyAddedFilterViewModel = koinViewModel()
+    val exploreTrendingFilterViewModel: ExploreTrendingFilterViewModel = activityViewModel()
+    val explorePopularFilterViewModel: ExplorePopularFilterViewModel = activityViewModel()
+    val exploreNewlyAddedFilterViewModel: ExploreNewlyAddedFilterViewModel = activityViewModel()
 
-    val exploreAiringScheduleViewModel: ExploreAiringScheduleViewModel = koinViewModel()
-    val exploreTrendingViewModel: ExploreMediaViewModel.ExploreTrendingViewModel = koinViewModel()
-    val explorePopularViewModel: ExploreMediaViewModel.ExplorePopularViewModel = koinViewModel()
+    val exploreAiringScheduleViewModel: ExploreAiringScheduleViewModel = activityViewModel()
+    val exploreTrendingViewModel: ExploreMediaViewModel.ExploreTrendingViewModel = activityViewModel()
+    val explorePopularViewModel: ExploreMediaViewModel.ExplorePopularViewModel = activityViewModel()
     val exploreNewlyAddedViewModel: ExploreMediaViewModel.ExploreNewlyAddedViewModel =
         koinViewModel()
-    val exploreWatchingViewModel: ExploreWatchingViewModel = koinViewModel()
-    val exploreReadingViewModel: ExploreReadingViewModel = koinViewModel()
+    val exploreWatchingViewModel: ExploreWatchingViewModel = activityViewModel()
+    val exploreReadingViewModel: ExploreReadingViewModel = activityViewModel()
 
     val scrollViewModel: ScrollViewModel = activityViewModel()
 
@@ -99,11 +98,11 @@ fun ExploreScreen() {
         }
     }
 
-    val refresh = {
+    val refresh = { includeAiring: Boolean ->
         viewModel.exploreSectionContentOrderData.forEach {
             if (!it.isEnabled) return@forEach
             when (it.value) {
-                ExploreSectionOrder.AIRING -> exploreAiringScheduleViewModel.refreshWeekDays()
+                ExploreSectionOrder.AIRING -> if (includeAiring) exploreAiringScheduleViewModel.refreshWeekDays()
                 ExploreSectionOrder.TRENDING -> exploreTrendingViewModel.refresh()
                 ExploreSectionOrder.POPULAR -> explorePopularViewModel.refresh()
                 ExploreSectionOrder.NEWLY_ADDED -> exploreNewlyAddedViewModel.refresh()
@@ -115,6 +114,12 @@ fun ExploreScreen() {
 
     val scrollState = rememberScrollState()
 
+    LaunchedEffect(viewModel) {
+        if (viewModel.shouldRefreshAutomatically()) {
+            refresh(true)
+        }
+    }
+
     LaunchedEffect(scrollViewModel) {
         scrollViewModel.scrollEventFor(ScrollTarget.HOME).collectLatest {
             scrollState.animateScrollTo(0)
@@ -125,7 +130,7 @@ fun ExploreScreen() {
         isRefreshing = isRefreshing,
         onRefresh = {
             isRefreshing = true
-            refresh()
+            refresh(false)
         }
     ) {
         Column(
@@ -211,7 +216,7 @@ fun ExploreScreen() {
 
         RefreshButton(visible = viewModel.showRefreshButton.value) {
             viewModel.showRefreshButton.value = false
-            refresh()
+            refresh(false)
         }
     }
 
