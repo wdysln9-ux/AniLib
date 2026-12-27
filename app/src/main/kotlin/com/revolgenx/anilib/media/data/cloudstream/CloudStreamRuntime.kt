@@ -201,7 +201,7 @@ object CloudStreamRuntime {
     suspend fun episodes(result: CloudStreamSearchResult): List<CloudStreamEpisode> = withContext(Dispatchers.IO) {
         val provider = providerInstances().firstOrNull {
             read(it, "name")?.toString() == result.provider
-        } ?: return emptyList()
+        } ?: return@withContext emptyList()
         val response = withTimeout(20000) {
             invokeSuspend(provider, "load", result.url)
         } ?: return emptyList()
