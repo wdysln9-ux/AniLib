@@ -40,10 +40,22 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
         run: |
-          echo "$ANILIST_SECRET" | base64 -d > ./secret.properties
-          echo "$GOOGLE_SERVICES_JSON" | base64 -d > ./app/src/debug/google-services.json
-          # create common debug keystore
-          mkdir -p ~/.android/ && echo "$DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+          if [ -n "$ANILIST_SECRET" ]; then
+            echo "$ANILIST_SECRET" | base64 -d > ./secret.properties
+          fi
+          # Keep the checked-in valid debug Firebase config when no override
+          # secret is configured. An empty secret must never truncate this file.
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > ./app/src/debug/google-services.json
+          fi
+          # Use the supplied common debug key when present; otherwise create
+          # a CI-only debug key so the build remains reproducible.
+          mkdir -p ~/.android/
+          if [ -n "$DEBUG_KEYSTORE" ]; then
+            echo "$DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+          else
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@v4.1.0
