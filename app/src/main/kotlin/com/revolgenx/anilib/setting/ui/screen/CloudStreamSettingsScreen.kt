@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.revolgenx.anilib.common.ext.horizontalBottomWindowInsets
 import com.revolgenx.anilib.common.ui.component.scaffold.ScreenScaffold
 import com.revolgenx.anilib.common.ui.screen.voyager.AndroidScreen
+import com.revolgenx.anilib.media.data.cloudstream.CloudStreamRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -208,11 +209,16 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                 Button(
                                     onClick = {
                                         if (installed.contains(extension.internalName)) {
-                                            val safeName = extension.internalName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                            File(context.filesDir, "cloudstream/extensions/$safeName.cs3").delete()
-                                            installed.remove(extension.internalName)
-                                            preferences.edit().putStringSet("installed", installed.toSet()).apply()
-                                            status.value = "${extension.name} dihapus dari AniLib."
+                                            val removed = withContext(Dispatchers.IO) {
+                                                CloudStreamRuntime.uninstall(context, extension.internalName)
+                                            }
+                                            if (removed) {
+                                                installed.remove(extension.internalName)
+                                                preferences.edit().putStringSet("installed", installed.toSet()).apply()
+                                                status.value = "${extension.name} dihapus dari AniLib."
+                                            } else {
+                                                status.value = "File extension tidak dapat dihapus."
+                                            }
                                         } else if (extension.status == 0) {
                                             status.value = "Extension ini dinonaktifkan oleh repository."
                                         } else {
