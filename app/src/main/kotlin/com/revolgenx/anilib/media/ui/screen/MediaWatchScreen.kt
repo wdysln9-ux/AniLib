@@ -89,21 +89,27 @@ fun MediaWatchScreen(viewModel: MediaViewModel) {
                 }
 
                 val aliases = buildList {
-                    media.title?.english?.let(::add)
                     media.title?.romaji?.let(::add)
+                    media.title?.english?.let(::add)
                     media.title?.native?.let(::add)
                     media.title?.userPreferred?.let(::add)
-                    media.synonyms.orEmpty().forEach(::add)
+                    media.synonyms.orEmpty().take(3).forEach(::add)
                 }.filter { it.isNotBlank() }.distinctBy { normalizeTitle(it) }
 
-                var matched: CloudStreamSearchResult? = null
+                var bestMatch: CloudStreamSearchResult? = null
+                var bestScore = 0.0
                 for (alias in aliases) {
                     val candidates = CloudStreamRuntime.search(alias)
-                    matched = candidates.maxByOrNull { result ->
-                        titleMatchScore(alias, result.title)
-                    }?.takeIf { titleMatchScore(alias, it.title) >= 0.58 }
-                    if (matched != null) break
+                    candidates.forEach { candidate ->
+                        val score = titleMatchScore(alias, candidate.title)
+                        if (score > bestScore) {
+                            bestScore = score
+                            bestMatch = candidate
+                        }
+                    }
+                    if (bestScore >= 0.96) break
                 }
+                val matched = bestMatch?.takeIf { bestScore >= 0.68 }
 
                 if (matched == null) {
                     status.value = "Anime belum ditemukan otomatis. Pilih Sumber untuk mencari manual."
