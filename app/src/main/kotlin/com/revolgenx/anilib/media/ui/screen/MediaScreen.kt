@@ -68,7 +68,6 @@ import com.revolgenx.anilib.common.ui.component.action.OverflowMenu
 import com.revolgenx.anilib.common.ui.component.action.OverflowMenuItem
 import com.revolgenx.anilib.common.ui.component.action.ShareOverflowMenu
 import com.revolgenx.anilib.common.ui.component.appbar.CollapsingAppbar
-import com.revolgenx.anilib.common.ui.component.appbar.collapse
 import com.revolgenx.anilib.common.ui.component.card.Card
 import com.revolgenx.anilib.common.ui.component.image.ImageAsync
 import com.revolgenx.anilib.common.ui.component.image.ImageOptions
@@ -285,15 +284,6 @@ private fun MediaScreenContent(
                             activityUnionViewModel = activityUnionViewModel,
                             mediaSocialFollowingViewModel = mediaSocialFollowingViewModel
                         )
-                    }
-                }
-
-                when (visiblePages[page].type) {
-                    MediaScreenPageType.OVERVIEW -> {}
-                    else -> {
-                        LaunchedEffect(scrollBehavior) {
-                            scrollBehavior.state.collapse(scrollBehavior.snapAnimationSpec)
-                        }
                     }
                 }
             }
