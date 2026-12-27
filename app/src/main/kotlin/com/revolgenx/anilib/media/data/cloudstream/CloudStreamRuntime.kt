@@ -1,0 +1,236 @@
+package com.revolgenx.anilib.media.data.cloudstream
+
+import android.content.Context
+import dalvik.system.PathClassLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.lang.reflect.InvocationTargetException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
+import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlin.jvm.functions.Function1
+
+data class CloudStreamProvider(
+    val name: String,
+    val language: String
+)
+
+data class CloudStreamSearchResult(
+    val provider: String,
+    val title: String,
+    val url: String,
+    val poster: String?
+)
+
+data class CloudStreamEpisode(
+    val provider: String,
+    val title: String,
+    val episode: Int?,
+    val season: Int?,
+    val poster: String?,
+    val data: String
+)
+
+data class CloudStreamVideoLink(
+    val provider: String,
+    val name: String,
+    val url: String,
+    val quality: Int,
+    val referer: String?,
+    val headers: Map<String, String>
+)
+
+/**
+ * Hosts installed CloudStream .cs3 packages through the public CloudStream API.
+ * Extensions are third-party executable code; installation is explicit and files stay in app-private storage.
+ */
+object CloudStreamRuntime {
+    private data class LoadedPlugin(
+        val file: File,
+        val loader: PathClassLoader,
+        val instance: Any
+    )
+
+    private val loadedPlugins = ConcurrentHashMap<String, LoadedPlugin>()
+
+    suspend fun loadInstalled(context: Context): List<CloudStreamProvider> = withContext(Dispatchers.IO) {
+        val directory = File(context.filesDir, "cloudstream/extensions")
+        directory.listFiles { file -> file.isFile && file.extension.equals("cs3", true) }
+            .orEmpty()
+            .forEach { file ->
+                if (loadedPlugins.containsKey(file.absolutePath)) return@forEach
+                runCatching { loadPlugin(context, file) }
+            }
+
+        runCatching {
+            val holder = Class.forName("com.lagradost.cloudstream3.APIHolder")
+            val instance = holder.getField("INSTANCE").get(null)
+            holder.methods.firstOrNull { it.name == "initAll" && it.parameterCount == 0 }
+                ?.invoke(instance)
+        }
+
+        providerInstances().mapNotNull { provider ->
+            val name = read(provider, "name")?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val language = read(provider, "lang")?.toString().orEmpty()
+            CloudStreamProvider(name, language)
+        }.distinctBy { it.name }
+    }
+
+    suspend fun search(query: String, providerName: String? = null): List<CloudStreamSearchResult> {
+        val providers = providerInstances().filter { provider ->
+            providerName == null || read(provider, "name")?.toString() == providerName
+        }
+        val results = mutableListOf<CloudStreamSearchResult>()
+        for (provider in providers) {
+            val providerNameValue = read(provider, "name")?.toString() ?: continue
+            runCatching {
+                val raw = invokeSuspend(provider, "search", query) as? List<*> ?: emptyList<Any>()
+                raw.forEach { item ->
+                    if (item == null) return@forEach
+                    val title = read(item, "name")?.toString().orEmpty()
+                    val url = read(item, "url")?.toString().orEmpty()
+                    if (title.isNotBlank() && url.isNotBlank()) {
+                        results.add(
+                            CloudStreamSearchResult(
+                                provider = providerNameValue,
+                                title = title,
+                                url = url,
+                                poster = read(item, "posterUrl")?.toString()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    suspend fun episodes(result: CloudStreamSearchResult): List<CloudStreamEpisode> {
+        val provider = providerInstances().firstOrNull {
+            read(it, "name")?.toString() == result.provider
+        } ?: return emptyList()
+        val response = invokeSuspend(provider, "load", result.url) ?: return emptyList()
+        val rawEpisodes = read(response, "episodes") as? List<*> ?: return emptyList()
+        return rawEpisodes.mapNotNull { item ->
+            if (item == null) return@mapNotNull null
+            val data = read(item, "data")?.toString().orEmpty()
+            if (data.isBlank()) return@mapNotNull null
+            CloudStreamEpisode(
+                provider = result.provider,
+                title = read(item, "name")?.toString()?.takeIf { it.isNotBlank() }
+                    ?: "Episode ${read(item, "episode") ?: ""}",
+                episode = (read(item, "episode") as? Number)?.toInt(),
+                season = (read(item, "season") as? Number)?.toInt(),
+                poster = read(item, "posterUrl")?.toString() ?: result.poster,
+                data = data
+            )
+        }
+    }
+
+    suspend fun resolve(episode: CloudStreamEpisode): List<CloudStreamVideoLink> {
+        val provider = providerInstances().firstOrNull {
+            read(it, "name")?.toString() == episode.provider
+        } ?: return emptyList()
+        val response = mutableListOf<CloudStreamVideoLink>()
+        val subtitleCallback = Function1<Any?, Unit> { Unit }
+        val linkCallback = Function1<Any?, Unit> { link ->
+            if (link != null) {
+                val url = read(link, "url")?.toString().orEmpty()
+                if (url.isNotBlank()) {
+                    @Suppress("UNCHECKED_CAST")
+                    val headers = read(link, "headers") as? Map<String, String> ?: emptyMap()
+                    response.add(
+                        CloudStreamVideoLink(
+                            provider = episode.provider,
+                            name = read(link, "name")?.toString().orEmpty(),
+                            url = url,
+                            quality = (read(link, "quality") as? Number)?.toInt() ?: 0,
+                            referer = read(link, "referer")?.toString(),
+                            headers = headers
+                        )
+                    )
+                }
+            }
+            Unit
+        }
+        invokeSuspend(provider, "loadLinks", episode.data, false, subtitleCallback, linkCallback)
+        return response.sortedByDescending { it.quality }
+    }
+
+    private fun loadPlugin(context: Context, file: File) {
+        val manifestText = ZipFile(file).use { archive ->
+            val entry = archive.getEntry("manifest.json")
+                ?: error("manifest.json tidak ditemukan")
+            archive.getInputStream(entry).bufferedReader().use { it.readText() }
+        }
+        val manifest = JSONObject(manifestText)
+        val className = manifest.optString("pluginClassName")
+        require(className.isNotBlank()) { "pluginClassName tidak ditemukan" }
+
+        val loader = PathClassLoader(file.absolutePath, context.classLoader)
+        val pluginClass = loader.loadClass(className)
+        val plugin = pluginClass.getDeclaredConstructor().newInstance()
+        runCatching {
+            pluginClass.methods.firstOrNull {
+                it.name == "setFilename" && it.parameterCount == 1
+            }?.invoke(plugin, file.absolutePath)
+        }
+
+        val contextLoad = pluginClass.methods.firstOrNull {
+            it.name == "load" && it.parameterCount == 1 &&
+                Context::class.java.isAssignableFrom(it.parameterTypes[0])
+        }
+        if (contextLoad != null) {
+            contextLoad.invoke(plugin, context)
+        } else {
+            pluginClass.methods.firstOrNull { it.name == "load" && it.parameterCount == 0 }
+                ?.invoke(plugin)
+        }
+        loadedPlugins[file.absolutePath] = LoadedPlugin(file, loader, plugin)
+    }
+
+    private fun providerInstances(): List<Any> = runCatching {
+        val holder = Class.forName("com.lagradost.cloudstream3.APIHolder")
+        val instance = holder.getField("INSTANCE").get(null)
+        val providers = holder.methods.firstOrNull {
+            it.name == "getAllProviders" && it.parameterCount == 0
+        }?.invoke(instance) as? List<*>
+        providers?.filterNotNull() ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    private suspend fun invokeSuspend(target: Any, name: String, vararg args: Any?): Any? =
+        suspendCoroutine { continuation ->
+            val method = target.javaClass.methods.firstOrNull { candidate ->
+                candidate.name == name &&
+                    candidate.parameterCount == args.size + 1 &&
+                    Continuation::class.java.isAssignableFrom(candidate.parameterTypes.last())
+            } ?: run {
+                continuation.resumeWithException(
+                    NoSuchMethodException("CloudStream provider method $name was not found")
+                )
+                return@suspendCoroutine
+            }
+            try {
+                val parameters = args.toMutableList()
+                parameters.add(continuation)
+                val result = method.invoke(target, *parameters.toTypedArray())
+                if (result !== COROUTINE_SUSPENDED) continuation.resume(result)
+            } catch (error: Throwable) {
+                val cause = (error as? InvocationTargetException)?.targetException ?: error
+                continuation.resumeWithException(cause)
+            }
+        }
+
+    private fun read(instance: Any, property: String): Any? = runCatching {
+        val suffix = property.replaceFirstChar { it.uppercase() }
+        instance.javaClass.methods.firstOrNull {
+            (it.name == "get$suffix" || it.name == "is$suffix") && it.parameterCount == 0
+        }?.invoke(instance)
+    }.getOrNull()
+}
