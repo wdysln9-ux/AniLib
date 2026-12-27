@@ -248,7 +248,7 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                     }
                 }
                 Text(
-                    "File .cs3 diunduh ke penyimpanan internal aplikasi dan diverifikasi sebelum disimpan. Plugin belum dieksekusi di dalam AniLib.",
+                    "Extension .cs3 adalah kode pihak ketiga dan dapat memakai izin aplikasi. Pasang hanya dari repository yang kamu percaya. File diverifikasi sebelum disimpan.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
