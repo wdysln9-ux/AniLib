@@ -69,6 +69,7 @@ fun ExploreAiringScheduleSection(viewModel: ExploreAiringScheduleViewModel) {
             text = stringResource(id = I18nR.string.airing),
             icon = AppIcons.IcAiring,
             isFiltered = viewModel.isFiltered,
+            showFilterBadge = false,
             onFilter = {
                 scope.launch {
                     filterViewModel.field = viewModel.field.copy()
