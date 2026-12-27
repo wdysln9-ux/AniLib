@@ -5,6 +5,11 @@ import android.content.res.AssetManager
 import android.content.res.Resources
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
@@ -90,37 +95,38 @@ object CloudStreamRuntime {
         }.distinctBy { it.name }
     }
 
-    suspend fun search(query: String, providerName: String? = null): List<CloudStreamSearchResult> {
-        val providers = providerInstances().filter { provider ->
-            providerName == null || read(provider, "name")?.toString() == providerName
-        }
-        val results = mutableListOf<CloudStreamSearchResult>()
-        for (provider in providers) {
-            val providerNameValue = read(provider, "name")?.toString() ?: continue
-            if (isAdultMarked(providerNameValue)) continue
-            runCatching {
-                val raw = withTimeout(10000) {
-                    invokeSuspend(provider, "search", query) as? List<*> ?: emptyList<Any>()
-                }
-                raw.forEach { item ->
-                    if (item == null) return@forEach
-                    val title = read(item, "name")?.toString().orEmpty()
-                    val url = read(item, "url")?.toString().orEmpty()
-                    if (title.isNotBlank() && url.isNotBlank() && !isAdultMarked(title)) {
-                        results.add(
-                            CloudStreamSearchResult(
-                                provider = providerNameValue,
-                                title = title,
-                                url = url,
-                                poster = read(item, "posterUrl")?.toString()
-                            )
-                        )
+    suspend fun search(query: String, providerName: String? = null): List<CloudStreamSearchResult> =
+        coroutineScope {
+            val providers = providerInstances().filter { provider ->
+                providerName == null || read(provider, "name")?.toString() == providerName
+            }
+            val gate = Semaphore(4)
+            providers.map { provider ->
+                async {
+                    gate.withPermit {
+                        val providerNameValue = read(provider, "name")?.toString() ?: return@withPermit emptyList()
+                        if (isAdultMarked(providerNameValue)) return@withPermit emptyList()
+                        runCatching {
+                            val raw = withTimeout(10000) {
+                                invokeSuspend(provider, "search", query) as? List<*> ?: emptyList<Any>()
+                            }
+                            raw.mapNotNull { item ->
+                                if (item == null) return@mapNotNull null
+                                val title = read(item, "name")?.toString().orEmpty()
+                                val url = read(item, "url")?.toString().orEmpty()
+                                if (title.isBlank() || url.isBlank() || isAdultMarked(title)) null
+                                else CloudStreamSearchResult(
+                                    provider = providerNameValue,
+                                    title = title,
+                                    url = url,
+                                    poster = read(item, "posterUrl")?.toString()
+                                )
+                            }
+                        }.getOrDefault(emptyList())
                     }
                 }
-            }
+            }.awaitAll().flatten()
         }
-        return results
-    }
 
     suspend fun episodes(result: CloudStreamSearchResult): List<CloudStreamEpisode> {
         val provider = providerInstances().firstOrNull {
