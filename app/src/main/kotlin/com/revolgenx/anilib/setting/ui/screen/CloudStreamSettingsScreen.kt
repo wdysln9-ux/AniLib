@@ -35,6 +35,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 private data class CloudStreamRepository(
     val url: String,
@@ -48,7 +51,10 @@ private data class CloudStreamExtension(
     val internalName: String,
     val version: Int,
     val language: String,
-    val url: String
+    val url: String,
+    val fileHash: String?,
+    val fileSize: Long?,
+    val status: Int
 )
 
 object CloudStreamSettingsScreen : AndroidScreen() {
@@ -62,6 +68,9 @@ object CloudStreamSettingsScreen : AndroidScreen() {
         }
         val repositories = remember { mutableStateListOf<CloudStreamRepository>() }
         val extensions = remember { mutableStateListOf<CloudStreamExtension>() }
+        val installed = remember { mutableStateListOf<String>().also { list ->
+            list.addAll(preferences.getStringSet("installed", emptySet()).orEmpty())
+        } }
         val input = remember { mutableStateOf("") }
         val status = remember { mutableStateOf("Tambahkan URL repo.json CloudStream.") }
         val loading = remember { mutableStateOf(false) }
@@ -189,6 +198,32 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Button(
+                                    onClick = {
+                                        if (extension.status == 0) {
+                                            status.value = "Extension ini dinonaktifkan oleh repository."
+                                        } else {
+                                            scope.launch {
+                                                status.value = "Mengunduh ${extension.name}…"
+                                                try {
+                                                    val file = withContext(Dispatchers.IO) {
+                                                        installCloudStreamExtension(context.filesDir, extension)
+                                                    }
+                                                    if (!installed.contains(extension.internalName)) {
+                                                        installed.add(extension.internalName)
+                                                    }
+                                                    preferences.edit().putStringSet("installed", installed.toSet()).apply()
+                                                    status.value = "${extension.name} tersimpan di ${file.name}. Runtime provider akan dimuat saat tersedia."
+                                                } catch (error: Exception) {
+                                                    status.value = "Gagal memasang ${extension.name}: ${error.message ?: "kesalahan unduhan"}"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !loading.value && extension.status != 0
+                                ) {
+                                    Text(if (installed.contains(extension.internalName)) "Unduh ulang" else "Pasang")
+                                }
                             }
                         }
                     }
@@ -200,7 +235,7 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                     }
                 }
                 Text(
-                    "Catatan: katalog repository sudah tersedia, tetapi pemuatan dan eksekusi file plugin .cs3 serta pemutar MPV belum aktif pada tahap ini.",
+                    "File .cs3 diunduh ke penyimpanan internal aplikasi dan diverifikasi sebelum disimpan. Plugin belum dieksekusi di dalam AniLib.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -238,7 +273,10 @@ private fun loadExtensions(url: String): List<CloudStreamExtension> {
                         internalName = internalName,
                         version = item.optInt("version", 0),
                         language = item.optString("language", "unknown"),
-                        url = resolveUrl(url, pluginUrl)
+                        url = resolveUrl(url, pluginUrl),
+                        fileHash = item.optString("fileHash").takeIf { it.isNotBlank() },
+                        fileSize = item.optLong("fileSize", 0L).takeIf { it > 0L },
+                        status = item.optInt("status", 1)
                     )
                 )
             }
@@ -260,3 +298,58 @@ private fun downloadText(address: String): String {
 
 private fun resolveUrl(base: String, child: String): String =
     URL(URL(base), child).toString()
+
+
+private fun installCloudStreamExtension(
+    filesDir: File,
+    extension: CloudStreamExtension
+): File {
+    val bytes = downloadBytes(extension.url)
+    extension.fileSize?.let { expected ->
+        require(bytes.size.toLong() == expected) {
+            "Ukuran file tidak sesuai (diterima ${bytes.size}, diharapkan $expected byte)"
+        }
+    }
+    extension.fileHash?.let { expected ->
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        val normalized = expected.removePrefix("sha256-").removePrefix("sha256:")
+        require(digest.equals(normalized, ignoreCase = true)) {
+            "Hash SHA-256 tidak cocok; file ditolak."
+        }
+    }
+
+    val directory = File(filesDir, "cloudstream/extensions").apply { mkdirs() }
+    val safeName = extension.internalName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    val target = File(directory, "$safeName.cs3")
+    val temporary = File(directory, "$safeName.cs3.tmp")
+    temporary.writeBytes(bytes)
+    try {
+        ZipFile(temporary).use { archive ->
+            require(archive.getEntry("manifest.json") != null) {
+                "File bukan paket CloudStream yang valid (manifest.json tidak ditemukan)."
+            }
+        }
+        if (target.exists()) target.delete()
+        check(temporary.renameTo(target)) { "Tidak dapat menyimpan file extension." }
+    } catch (error: Exception) {
+        temporary.delete()
+        throw error
+    }
+    return target
+}
+
+private fun downloadBytes(address: String): ByteArray {
+    val connection = URL(address).openConnection() as HttpURLConnection
+    connection.connectTimeout = 20000
+    connection.readTimeout = 30000
+    connection.instanceFollowRedirects = true
+    return try {
+        require(connection.responseCode in 200..299) {
+            "HTTP ${connection.responseCode}"
+        }
+        connection.inputStream.use { it.readBytes() }
+    } finally {
+        connection.disconnect()
+    }
+}
