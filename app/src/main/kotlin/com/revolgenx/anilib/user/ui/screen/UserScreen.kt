@@ -62,7 +62,6 @@ import com.revolgenx.anilib.common.ui.component.action.OverflowMenu
 import com.revolgenx.anilib.common.ui.component.action.OverflowMenuItem
 import com.revolgenx.anilib.common.ui.component.action.ShareOverflowMenu
 import com.revolgenx.anilib.common.ui.component.appbar.CollapsingAppbar
-import com.revolgenx.anilib.common.ui.component.appbar.collapse
 import com.revolgenx.anilib.common.ui.component.dialog.ConfirmationDialog
 import com.revolgenx.anilib.common.ui.component.image.ImageAsync
 import com.revolgenx.anilib.common.ui.component.image.ImageOptions
@@ -229,15 +228,6 @@ private fun UserScreenContent(
                         viewModel.userId.value,
                         MediaType.MANGA
                     )
-                }
-
-                when (pages[page].type) {
-                    UserScreenPageType.OVERVIEW -> {}
-                    else -> {
-                        LaunchedEffect(scrollBehavior) {
-                            scrollBehavior.state.collapse(scrollBehavior.snapAnimationSpec)
-                        }
-                    }
                 }
             }
         }
