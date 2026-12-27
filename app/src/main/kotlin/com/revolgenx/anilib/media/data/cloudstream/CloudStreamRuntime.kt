@@ -6,6 +6,7 @@ import android.content.res.Resources
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.File
 import java.lang.reflect.InvocationTargetException
@@ -98,7 +99,9 @@ object CloudStreamRuntime {
             val providerNameValue = read(provider, "name")?.toString() ?: continue
             if (isAdultMarked(providerNameValue)) continue
             runCatching {
-                val raw = invokeSuspend(provider, "search", query) as? List<*> ?: emptyList<Any>()
+                val raw = withTimeout(10000) {
+                    invokeSuspend(provider, "search", query) as? List<*> ?: emptyList<Any>()
+                }
                 raw.forEach { item ->
                     if (item == null) return@forEach
                     val title = read(item, "name")?.toString().orEmpty()
@@ -123,7 +126,9 @@ object CloudStreamRuntime {
         val provider = providerInstances().firstOrNull {
             read(it, "name")?.toString() == result.provider
         } ?: return emptyList()
-        val response = invokeSuspend(provider, "load", result.url) ?: return emptyList()
+        val response = withTimeout(20000) {
+            invokeSuspend(provider, "load", result.url)
+        } ?: return emptyList()
         val rawEpisodes = read(response, "episodes") as? List<*> ?: return emptyList()
         return rawEpisodes.mapNotNull { item ->
             if (item == null) return@mapNotNull null
@@ -170,7 +175,9 @@ object CloudStreamRuntime {
                 }
             }
         }
-        invokeSuspend(provider, "loadLinks", episode.data, false, subtitleCallback, linkCallback)
+        withTimeout(25000) {
+            invokeSuspend(provider, "loadLinks", episode.data, false, subtitleCallback, linkCallback)
+        }
         return response.sortedByDescending { it.quality }
     }
 
