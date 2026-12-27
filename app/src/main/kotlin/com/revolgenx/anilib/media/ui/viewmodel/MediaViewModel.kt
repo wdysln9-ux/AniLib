@@ -76,6 +76,8 @@ class MediaViewModel(
 
     override val field = MediaOverviewField()
 
+    val openSourcePicker = mutableStateOf(false)
+
     private val watchPage = MediaScreenPage(
         MediaScreenPageType.WATCH,
         I18nR.string.watch,
