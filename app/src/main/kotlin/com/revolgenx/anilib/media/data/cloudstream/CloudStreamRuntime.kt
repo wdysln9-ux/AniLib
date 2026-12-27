@@ -204,9 +204,9 @@ object CloudStreamRuntime {
         } ?: return@withContext emptyList()
         val response = withTimeout(20000) {
             invokeSuspend(provider, "load", result.url)
-        } ?: return emptyList()
+        } ?: return@withContext emptyList()
         val rawEpisodes = read(response, "episodes") as? List<*> ?: return emptyList()
-        return rawEpisodes.mapNotNull { item ->
+        rawEpisodes.mapNotNull { item ->
             if (item == null) return@mapNotNull null
             val data = read(item, "data")?.toString().orEmpty()
             if (data.isBlank()) return@mapNotNull null
@@ -254,7 +254,7 @@ object CloudStreamRuntime {
         withTimeout(25000) {
             invokeSuspend(provider, "loadLinks", episode.data, false, subtitleCallback, linkCallback)
         }
-        return response.sortedByDescending { it.quality }
+        response.sortedByDescending { it.quality }
     }
 
     private fun loadPlugin(context: Context, file: File) {
