@@ -54,7 +54,8 @@ private data class CloudStreamExtension(
     val url: String,
     val fileHash: String?,
     val fileSize: Long?,
-    val status: Int
+    val status: Int,
+    val tvTypes: List<String>
 )
 
 object CloudStreamSettingsScreen : AndroidScreen() {
@@ -90,7 +91,8 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                             repo.plugins.flatMap { pluginListUrl ->
                                 loadExtensions(pluginListUrl)
                             }
-                        }.distinctBy { it.internalName }
+                        }.filter { extension -> extension.tvTypes.any { it.equals("Anime", ignoreCase = true) } }
+                            .distinctBy { it.internalName }
                     }
                     repositories.clear()
                     repositories.addAll(loaded)
@@ -213,7 +215,7 @@ object CloudStreamSettingsScreen : AndroidScreen() {
                                                         installed.add(extension.internalName)
                                                     }
                                                     preferences.edit().putStringSet("installed", installed.toSet()).apply()
-                                                    status.value = "${extension.name} tersimpan di ${file.name}. Runtime provider akan dimuat saat tersedia."
+                                                    status.value = "${extension.name} tersimpan dan hash/manifest telah diverifikasi: ${file.name}."
                                                 } catch (error: Exception) {
                                                     status.value = "Gagal memasang ${extension.name}: ${error.message ?: "kesalahan unduhan"}"
                                                 }
@@ -276,7 +278,10 @@ private fun loadExtensions(url: String): List<CloudStreamExtension> {
                         url = resolveUrl(url, pluginUrl),
                         fileHash = item.optString("fileHash").takeIf { it.isNotBlank() },
                         fileSize = item.optLong("fileSize", 0L).takeIf { it > 0L },
-                        status = item.optInt("status", 1)
+                        status = item.optInt("status", 1),
+                        tvTypes = item.optJSONArray("tvTypes")?.let { types ->
+                            buildList { for (index in 0 until types.length()) add(types.optString(index)) }
+                        }.orEmpty()
                     )
                 )
             }
