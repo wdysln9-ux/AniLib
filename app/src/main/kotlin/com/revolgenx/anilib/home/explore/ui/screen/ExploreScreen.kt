@@ -73,7 +73,7 @@ fun ExploreScreen() {
     val exploreTrendingViewModel: ExploreMediaViewModel.ExploreTrendingViewModel = activityViewModel()
     val explorePopularViewModel: ExploreMediaViewModel.ExplorePopularViewModel = activityViewModel()
     val exploreNewlyAddedViewModel: ExploreMediaViewModel.ExploreNewlyAddedViewModel =
-        koinViewModel()
+        activityViewModel()
     val exploreWatchingViewModel: ExploreWatchingViewModel = activityViewModel()
     val exploreReadingViewModel: ExploreReadingViewModel = activityViewModel()
 
